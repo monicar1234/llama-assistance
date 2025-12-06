@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice Assistant</title>
+    <style>
+        body { 
+            background: #111; 
+            color: #fff; 
+            font-family: Arial; 
+            text-align: center;
+            padding: 20px;
+        }
+        #chat {
+            width: 80%;
+            margin: auto;
+            background: #222;
+            padding: 20px;
+            border-radius: 10px;
+            height: 400px;
+            overflow-y: scroll;
+            text-align: left;
+        }
+        input {
+            padding: 10px;
+            width: 60%;
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            margin-left: 10px;
+            cursor: pointer;
+        }
+        #micBtn {
+            background: red;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        #send {
+            background: #0a84ff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Voice Assistant</h1>
+
+<div id="chat"></div>
+
+<input type="text" id="message" placeholder="Type or speak...">
+<button id="send">Send</button>
+<button id="micBtn">🎤 Speak</button>
+
+<p id="status"></p>
+
+<script>
+
+// TEXT TO SPEECH
+function speak(text) {
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "en-US"; // change to "en-IN" for Indian accent
+    window.speechSynthesis.speak(speech);
+}
+
+
+// SEND MESSAGE TO FLASK 
+document.getElementById("send").onclick = async function () {
+    let msg = document.getElementById("message").value;
+
+    if (!msg.trim()) return;
+
+    document.getElementById("chat").innerHTML += `<p><b>You:</b> ${msg}</p>`;
+
+    let res = await fetch("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+    });
+
+    let data = await res.json();
+
+    document.getElementById("chat").innerHTML += `<p><b>Bot:</b> ${data.response}</p>`;
+
+    speak(data.response);
+
+    document.getElementById("message").value = "";
+    document.getElementById("chat").scrollTop = document.getElementById("chat").scrollHeight;
+};
+
+
+// VOICE INPUT (SPEECH-TO-TEXT)
+
+let recognition;
+if ('webkitSpeechRecognition' in window) {
+
+    recognition = new webkitSpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";  // change to "en-IN" for Indian accent
+
+    recognition.onstart = () => {
+        document.getElementById("status").innerText = "🎙 Listening...";
+    };
+
+    recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        document.getElementById("message").value = text;
+        document.getElementById("status").innerText = "Recognized: " + text;
+    };
+
+    recognition.onerror = () => {
+        document.getElementById("status").innerText = "Error capturing voice.";
+    };
+}
+
+document.getElementById("micBtn").onclick = () => {
+    recognition.start();
+};
+
+</script>
+
+</body>
+</html>
